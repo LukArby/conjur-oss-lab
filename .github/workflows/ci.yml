@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck lab/test-e2e.sh tests/test_e2e.sh
+      - name: Repository checks
+        run: python3 tests/check_repo.py
+      - name: End-to-end script against a fake Conjur
+        run: bash tests/test_e2e.sh
+      - name: Compose file is valid
+        working-directory: lab
+        run: CONJUR_ENV_FILE=./conjur.env.example docker compose config --quiet

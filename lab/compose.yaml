@@ -1,0 +1,72 @@
+name: conjur-lab
+
+# Conjur Open Source for a lab: server, PostgreSQL and a CLI container.
+# The three secrets (POSTGRES_PASSWORD, DATABASE_URL, CONJUR_DATA_KEY) come from
+# an env file that is NOT in Git: see conjur.env.example and lab/README.md, step 3.
+
+services:
+  database:
+    image: postgres:15.13-alpine
+    container_name: conjur-db
+    restart: unless-stopped
+    env_file: ${CONJUR_ENV_FILE:-./conjur.env}
+    environment:
+      POSTGRES_USER: conjur
+      POSTGRES_DB: conjur
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [conjur-internal]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conjur -d conjur"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  conjur:
+    image: cyberark/conjur:1.27.0
+    container_name: conjur-server
+    restart: unless-stopped
+    command: server
+    env_file: ${CONJUR_ENV_FILE:-./conjur.env}
+    environment:
+      # Authenticators must be defined in policy AND listed here. Two separate steps.
+      CONJUR_AUTHENTICATORS: authn
+      CONJUR_LOG_LEVEL: info
+    depends_on:
+      database: { condition: service_healthy }
+    ports:
+      # Plain HTTP: keep it on loopback, or on one address that only your
+      # reverse proxy can reach (firewall it: step 2 of the runbook).
+      - "${CONJUR_BIND:-127.0.0.1}:8080:80"
+    networks: [conjur-internal]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  client:
+    image: cyberark/conjur-cli:8
+    container_name: conjur-client
+    restart: unless-stopped
+    entrypoint: ["sleep", "infinity"]
+    depends_on: [conjur]
+    volumes:
+      - ./policy:/policy
+    networks: [conjur-internal]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  conjur-internal:
+
+volumes:
+  pgdata:

@@ -1,0 +1,27 @@
+# Traefik file provider: publish the lab over HTTPS from a reverse proxy on
+# another host. 192.0.2.108 is the Conjur VM in this example.
+http:
+  routers:
+    conjur:
+      rule: "Host(`conjur.example.com`)"
+      entryPoints:
+        - websecure
+      service: conjur
+      middlewares:
+        - conjur-headers
+      tls: {}
+
+  services:
+    conjur:
+      loadBalancer:
+        servers:
+          - url: "http://192.0.2.108:8080"
+
+  middlewares:
+    conjur-headers:
+      headers:
+        customRequestHeaders:
+          # Not cosmetic: without it Conjur builds http:// URLs in its API answers.
+          X-Forwarded-Proto: "https"
+        contentTypeNosniff: true
+        frameDeny: true

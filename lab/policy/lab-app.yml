@@ -1,0 +1,32 @@
+# One application, one machine identity, two secrets.
+# read    = see that the resource exists
+# execute = read the value
+# update  = write the value
+- !policy
+  id: lab-app
+  body:
+    - !group operators
+
+    - !layer
+
+    - !host web01
+
+    - !grant
+      role: !layer
+      member: !host web01
+
+    - &variables
+      - !variable db/username
+      - !variable db/password
+
+    # The machine reads.
+    - !permit
+      role: !layer
+      privileges: [ read, execute ]
+      resources: *variables
+
+    # People in the operators group also write.
+    - !permit
+      role: !group operators
+      privileges: [ read, execute, update ]
+      resources: *variables
